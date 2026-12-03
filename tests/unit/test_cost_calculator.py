@@ -12468,3 +12468,9 @@ def test_together_speech_row_priced_per_character_is_not_billed_as_a_chat_size_b
 
     per_character: Final = litellm.model_cost[f"together_ai/{model}"]["input_cost_per_character"]
     assert cost == pytest.approx(litellm.utils.count_characters(text=text) * per_character)
+
+def test_provider_cost_header_is_read_when_client_forwarding_is_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(litellm, "forward_llm_provider_headers", False)
+    hidden_params: Final = {"additional_headers": {"llm_provider-x-litellm-response-cost": "0.42"}}
+
+    assert litellm.cost_calculator.get_response_cost_from_hidden_params(hidden_params) == 0.42
