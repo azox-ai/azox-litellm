@@ -1,4 +1,4 @@
-"""Self-check: the patch still applies to this tree, and only llm_provider-* headers are dropped."""
+"""Self-check: both patches still apply to this tree, and only llm_provider-* headers are dropped."""
 
 import ast
 import asyncio
@@ -31,15 +31,21 @@ def names(forward):
 assert names(True) == [name for name, _ in HEADERS]
 assert names(False) == [b"x-litellm-model"]
 
-proxy = HERE.parents[1] / "litellm" / "proxy" / "proxy_server.py"
-with tempfile.TemporaryDirectory() as tmp:
-    copy = pathlib.Path(tmp) / "proxy_server.py"
-    copy.write_text(proxy.read_text())
-    script = (HERE / "patch_proxy.py").read_text()
-    target = "/app/.venv/lib/python3.13/site-packages/litellm/proxy/proxy_server.py"
-    assert target in script
-    exec(script.replace(target, str(copy)), {})
-    patched = copy.read_text()
-ast.parse(patched)
-assert patched.count("AzoxProviderHeadersMiddleware") == 2
+SITE = "/app/.venv/lib/python3.13/site-packages/"
+
+
+def patched(script_name, module):
+    script = (HERE / script_name).read_text()
+    assert SITE + module in script
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = pathlib.Path(tmp) / "module.py"
+        copy.write_text((HERE.parents[1] / module).read_text())
+        exec(script.replace(SITE + module, str(copy)), {})
+        source = copy.read_text()
+    ast.parse(source)
+    return source
+
+
+assert patched("patch_proxy.py", "litellm/proxy/proxy_server.py").count("AzoxProviderHeadersMiddleware") == 2
+patched("patch_image_edit.py", "litellm/llms/openai/image_edit/transformation.py")
 print("overlay self-check ok")
